@@ -8,15 +8,13 @@ export default function WelcomeScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.content}>
-        <Text style={styles.logo}>HireHub</Text>
-
-        <Text style={styles.title}>
+        <Text className="text-3xl font-bold text-blue-600">HireHub</Text>
+        <Text className="mt-4 text-base text-slate-500">
           Your next opportunity starts here.
         </Text>
 
         <Text style={styles.description}>
-          Discover jobs, connect with recruiters,
-          and build your career.
+          Discover jobs, connect with recruiters, and build your career.
         </Text>
       </View>
 
@@ -25,18 +23,14 @@ export default function WelcomeScreen() {
           style={styles.primaryButton}
           onPress={() => router.push("/register")}
         >
-          <Text style={styles.primaryText}>
-            Get Started
-          </Text>
+          <Text style={styles.primaryText}>Get Started</Text>
         </Pressable>
 
         <Pressable
           style={styles.secondaryButton}
           onPress={() => router.push("/login")}
         >
-          <Text style={styles.secondaryText}>
-            Login
-          </Text>
+          <Text style={styles.secondaryText}>Login</Text>
         </Pressable>
       </View>
     </SafeAreaView>
