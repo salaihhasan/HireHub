@@ -1,6 +1,7 @@
 import { View, Text, Pressable, StyleSheet } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
+import Button from "../src/components/ui/Button";
 
 export default function WelcomeScreen() {
   const router = useRouter();
@@ -8,36 +9,44 @@ export default function WelcomeScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.content}>
-        <Text style={styles.logo}>HireHub</Text>
-
-        <Text style={styles.title}>
+        <Text className="text-3xl font-bold text-blue-600">HireHub</Text>
+        <Text className="mt-4 text-base text-slate-500">
           Your next opportunity starts here.
         </Text>
 
         <Text style={styles.description}>
-          Discover jobs, connect with recruiters,
-          and build your career.
+          Discover jobs, connect with recruiters, and build your career.
         </Text>
       </View>
 
       <View style={styles.actions}>
-        <Pressable
-          style={styles.primaryButton}
+        <Button
+          title="Get Started"
           onPress={() => router.push("/register")}
-        >
-          <Text style={styles.primaryText}>
-            Get Started
-          </Text>
-        </Pressable>
+          variant="primary"
+          size="large"
+        />
 
-        <Pressable
-          style={styles.secondaryButton}
+        <Button
+          title="Login"
           onPress={() => router.push("/login")}
-        >
-          <Text style={styles.secondaryText}>
-            Login
-          </Text>
-        </Pressable>
+          variant="outline"
+          size="large"
+        />
+
+        <Button
+          title="Save Job"
+          onPress={() => console.log("Job Saved")}
+          variant="secondary"
+          size="medium"
+        />
+
+        <Button
+          title="Explore Jobs"
+          onPress={() => router.push("/jobs")}
+          variant="primary"
+          size="large"
+        />
       </View>
     </SafeAreaView>
   );
