@@ -43,3 +43,8 @@ yarn-error.*
 .env
 .env.*
 !.env.example
+
+# Editor & AI assistant local settings
+.claude/
+.vscode/
+.idea/
