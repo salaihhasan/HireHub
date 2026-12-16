@@ -1,6 +1,7 @@
 import { View, Text, Pressable, StyleSheet } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
+import Button from "../src/components/ui/Button";
 
 export default function WelcomeScreen() {
   const router = useRouter();
@@ -19,19 +20,33 @@ export default function WelcomeScreen() {
       </View>
 
       <View style={styles.actions}>
-        <Pressable
-          style={styles.primaryButton}
+        <Button
+          title="Get Started"
           onPress={() => router.push("/register")}
-        >
-          <Text style={styles.primaryText}>Get Started</Text>
-        </Pressable>
+          variant="primary"
+          size="large"
+        />
 
-        <Pressable
-          style={styles.secondaryButton}
+        <Button
+          title="Login"
           onPress={() => router.push("/login")}
-        >
-          <Text style={styles.secondaryText}>Login</Text>
-        </Pressable>
+          variant="outline"
+          size="large"
+        />
+
+        <Button
+          title="Save Job"
+          onPress={() => console.log("Job Saved")}
+          variant="secondary"
+          size="medium"
+        />
+
+        <Button
+          title="Explore Jobs"
+          onPress={() => router.push("/jobs")}
+          variant="primary"
+          size="large"
+        />
       </View>
     </SafeAreaView>
   );
