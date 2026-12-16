@@ -1,22 +1,25 @@
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   View,
   Text,
   TextInput,
   Pressable,
   ScrollView,
-  Alert,
   ActivityIndicator,
   StyleSheet,
 } from "react-native";
 import { router } from "expo-router";
 
 import Input from "../src/components/ui/Input";
-import { supabase } from "../src/lib/supabase";
+import FeedbackBanner from "../src/components/ui/FeedbackBanner";
 import { createJob } from "../src/services/jobService";
+import { useRequireAuth } from "../src/hooks/useRequireAuth";
+import { getErrorMessage } from "../src/utils/getErrorMessage";
 
 export default function PostJobScreen() {
+  const { user, profile, loading: authLoading, isAuthorized } =
+    useRequireAuth(["recruiter"]);
+
   const [title, setTitle] = useState("");
   const [company, setCompany] = useState("");
   const [location, setLocation] = useState("");
@@ -25,15 +28,19 @@ export default function PostJobScreen() {
   const [description, setDescription] = useState("");
   const [requirements, setRequirements] = useState("");
   const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const jobTypes = [
-    "Full-time",
-    "Part-time",
-    "Internship",
-    "Remote",
-  ];
+  useEffect(() => {
+    if (profile?.company_name && !company) {
+      setCompany(profile.company_name);
+    }
+  }, [profile?.company_name, company]);
+
+  const jobTypes = ["Full-time", "Part-time", "Internship", "Remote"];
 
   const handlePostJob = async () => {
+    setErrorMsg(null);
+
     if (
       !title.trim() ||
       !company.trim() ||
@@ -41,20 +48,17 @@ export default function PostJobScreen() {
       !salary.trim() ||
       !description.trim()
     ) {
-      Alert.alert("Missing Details", "Please fill all required fields.");
+      setErrorMsg("Please fill all required fields marked with *.");
+      return;
+    }
+
+    if (!user) {
+      setErrorMsg("Your session expired. Please login again.");
       return;
     }
 
     try {
       setLoading(true);
-
-      const { data, error } = await supabase.auth.getUser();
-
-      if (error) throw error;
-
-      if (!data.user) {
-        throw new Error("Please login before posting a job.");
-      }
 
       await createJob(
         {
@@ -66,24 +70,24 @@ export default function PostJobScreen() {
           description: description.trim(),
           requirements: requirements.trim(),
         },
-        data.user.id
+        user.id
       );
 
-      Alert.alert("Success", "Your job has been published!", [
-        {
-          text: "OK",
-          onPress: () => router.replace("/recruiter-dashboard"),
-        },
-      ]);
+      router.replace("/my-posted-jobs");
     } catch (error) {
-      Alert.alert(
-        "Unable to Post Job",
-        error instanceof Error ? error.message : "Something went wrong."
-      );
+      setErrorMsg(getErrorMessage(error, "Unable to publish job."));
     } finally {
       setLoading(false);
     }
   };
+
+  if (authLoading || !isAuthorized) {
+    return (
+      <View className="flex-1 items-center justify-center bg-slate-50">
+        <ActivityIndicator size="large" color="#2563EB" />
+      </View>
+    );
+  }
 
   return (
     <ScrollView
@@ -95,9 +99,15 @@ export default function PostJobScreen() {
         Post a New Job
       </Text>
 
-      <Text className="text-slate-500 mb-6">
+      <Text className="text-slate-500 mb-5">
         Share an opportunity with talented candidates.
       </Text>
+
+      <FeedbackBanner
+        type="error"
+        message={errorMsg}
+        onDismiss={() => setErrorMsg(null)}
+      />
 
       <Input
         label="Job Title *"
@@ -142,9 +152,7 @@ export default function PostJobScreen() {
           >
             <Text
               className={
-                type === item
-                  ? "text-white font-semibold"
-                  : "text-slate-700"
+                type === item ? "text-white font-semibold" : "text-slate-700"
               }
             >
               {item}
@@ -185,9 +193,7 @@ export default function PostJobScreen() {
         {loading ? (
           <ActivityIndicator color="#FFFFFF" />
         ) : (
-          <Text className="text-white font-bold text-base">
-            Publish Job
-          </Text>
+          <Text className="text-white font-bold text-base">Publish Job</Text>
         )}
       </Pressable>
     </ScrollView>

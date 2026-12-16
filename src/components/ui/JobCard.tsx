@@ -1,11 +1,5 @@
-
 import React from "react";
-import {
-  View,
-  Text,
-  Pressable,
-} from "react-native";
-
+import { View, Text, Pressable } from "react-native";
 import { router } from "expo-router";
 import Button from "./Button";
 
@@ -22,12 +16,18 @@ interface JobCardProps {
   job: Job;
   onApply: (job: Job) => void;
   onSave?: (job: Job) => void;
+  isSaved?: boolean;
+  isApplied?: boolean;
+  canApply?: boolean;
 }
 
 export default function JobCard({
   job,
   onApply,
   onSave,
+  isSaved = false,
+  isApplied = false,
+  canApply = true,
 }: JobCardProps) {
   const openJobDetails = () => {
     router.push({
@@ -45,31 +45,27 @@ export default function JobCard({
 
   return (
     <View className="bg-white border border-slate-200 rounded-2xl p-4 mb-4">
-
       <View className="flex-row justify-between items-start">
-        <Pressable
-          className="flex-1"
-          onPress={openJobDetails}
-        >
-          <Text className="text-lg font-bold text-slate-900">
-            {job.title}
-          </Text>
-
-          <Text className="text-sm text-slate-500 mt-1">
-            {job.company}
-          </Text>
+        <Pressable className="flex-1 pr-3" onPress={openJobDetails}>
+          <Text className="text-lg font-bold text-slate-900">{job.title}</Text>
+          <Text className="text-sm text-slate-500 mt-1">{job.company}</Text>
         </Pressable>
 
-        <Pressable
-          onPress={() => onSave?.(job)}
-          accessibilityRole="button"
-          accessibilityLabel="Save job"
-          hitSlop={8}
-        >
-          <Text className="text-blue-600 font-semibold">
-            Save
-          </Text>
-        </Pressable>
+        {onSave && canApply ? (
+          <Pressable
+            onPress={() => onSave(job)}
+            accessibilityRole="button"
+            accessibilityLabel={isSaved ? "Remove saved job" : "Save job"}
+            hitSlop={8}
+            className={`px-3 py-1 rounded-lg ${
+              isSaved ? "bg-blue-50" : "bg-transparent"
+            }`}
+          >
+            <Text className="text-blue-600 font-semibold text-sm">
+              {isSaved ? "Saved" : "Save"}
+            </Text>
+          </Pressable>
+        ) : null}
       </View>
 
       <Pressable onPress={openJobDetails}>
@@ -85,25 +81,32 @@ export default function JobCard({
       </Pressable>
 
       <View className="flex-row justify-between items-center mt-5">
-        <View>
-          <Text className="text-xs text-slate-500">
-            Salary
-          </Text>
-
+        <View className="flex-1 pr-3">
+          <Text className="text-xs text-slate-500">Salary</Text>
           <Text className="text-base font-bold text-slate-900 mt-1">
             {job.salary}
           </Text>
         </View>
 
         <View className="w-32">
-          <Button
-            title="Apply"
-            size="medium"
-            onPress={() => onApply(job)}
-          />
+          {canApply ? (
+            <Button
+              title={isApplied ? "Applied" : "Apply"}
+              variant={isApplied ? "secondary" : "primary"}
+              disabled={isApplied}
+              size="medium"
+              onPress={() => onApply(job)}
+            />
+          ) : (
+            <Button
+              title="Details"
+              variant="outline"
+              size="medium"
+              onPress={openJobDetails}
+            />
+          )}
         </View>
       </View>
-
     </View>
   );
 }

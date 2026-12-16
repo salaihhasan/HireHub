@@ -21,6 +21,19 @@ export const applyForJob = async (
     throw new Error("Please login to apply for jobs.");
   }
 
+  // Ensure the job is still open before applying
+  const { data: jobData, error: jobError } = await supabase
+    .from("jobs")
+    .select("status")
+    .eq("id", jobId)
+    .single();
+
+  if (jobError) throw jobError;
+
+  if (jobData.status !== "open") {
+    throw new Error("This job is closed and no longer accepting applications.");
+  }
+
   const { data, error } = await supabase
     .from("applications")
     .insert({
@@ -61,6 +74,36 @@ export const fetchMyApplications = async () => {
   if (error) throw error;
 
   return data;
+};
+
+export const fetchMyAppliedJobIds = async (): Promise<string[]> => {
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData.user) return [];
+
+  const { data, error } = await supabase
+    .from("applications")
+    .select("job_id")
+    .eq("applicant_id", userData.user.id);
+
+  if (error) throw error;
+
+  return (data || []).map((row) => row.job_id);
+};
+
+export const hasAppliedToJob = async (jobId: string): Promise<boolean> => {
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData.user) return false;
+
+  const { data, error } = await supabase
+    .from("applications")
+    .select("id")
+    .eq("job_id", jobId)
+    .eq("applicant_id", userData.user.id)
+    .maybeSingle();
+
+  if (error) throw error;
+
+  return Boolean(data);
 };
 
 export const fetchJobApplications = async (jobId: string) => {
@@ -121,11 +164,16 @@ export const fetchRecruiterApplications = async () => {
       cover_letter,
       profiles:applicant_id (
         full_name,
-        email
+        email,
+        phone,
+        headline,
+        location,
+        resume_path
       ),
       jobs!inner (
         id,
         title,
+        company,
         recruiter_id
       )
     `)

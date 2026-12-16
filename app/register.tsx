@@ -1,35 +1,42 @@
 import { useState } from "react";
 import {
-  View,
   Text,
   Pressable,
   StyleSheet,
-  Alert,
   ActivityIndicator,
+  ScrollView,
 } from "react-native";
-import { router } from "expo-router";
+import { Link, router } from "expo-router";
 
 import Input from "../src/components/ui/Input";
-import { registerUser, UserRole } from "../src/services/authService";
+import FeedbackBanner from "../src/components/ui/FeedbackBanner";
+import {
+  registerUser,
+  RegisterableRole,
+  getDashboardRoute,
+} from "../src/services/authService";
+import { getErrorMessage } from "../src/utils/getErrorMessage";
 
 export default function RegisterScreen() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState<UserRole>("job_seeker");
+  const [role, setRole] = useState<RegisterableRole>("job_seeker");
   const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [infoMsg, setInfoMsg] = useState<string | null>(null);
 
   const handleRegister = async () => {
+    setErrorMsg(null);
+    setInfoMsg(null);
+
     if (!fullName.trim() || !email.trim() || !password.trim()) {
-      Alert.alert("Error", "Please fill all fields.");
+      setErrorMsg("Please fill all fields.");
       return;
     }
 
     if (password.length < 6) {
-      Alert.alert(
-        "Weak Password",
-        "Password must contain at least 6 characters.",
-      );
+      setErrorMsg("Password must contain at least 6 characters.");
       return;
     }
 
@@ -48,40 +55,41 @@ export default function RegisterScreen() {
       }
 
       if (!session) {
-        Alert.alert(
-          "Verify Your Email",
-          "Your account has been created. Please check your email and verify your account before logging in.",
-          [
-            {
-              text: "Go to Login",
-              onPress: () => router.replace("/login"),
-            },
-          ],
+        setInfoMsg(
+          "Account created! Please check your email and verify your account before logging in."
         );
       } else {
-        Alert.alert("Success", "Your account has been created!");
-
-        router.replace(
-          role === "recruiter" ? "/recruiter-dashboard" : "/seeker-dashboard",
-        );
+        router.replace(getDashboardRoute(role));
       }
     } catch (error) {
-      const message =
-        error instanceof Error
-          ? error.message
-          : "Something went wrong. Please try again.";
-
-      Alert.alert("Registration Failed", message);
+      setErrorMsg(
+        getErrorMessage(error, "Registration failed. Please try again.")
+      );
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <View style={styles.container}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.contentContainer}
+      keyboardShouldPersistTaps="handled"
+    >
       <Text style={styles.title}>Join HireHub</Text>
 
       <Text style={styles.subtitle}>Create your account to get started.</Text>
+
+      <FeedbackBanner
+        type="error"
+        message={errorMsg}
+        onDismiss={() => setErrorMsg(null)}
+      />
+      <FeedbackBanner
+        type="info"
+        message={infoMsg}
+        onDismiss={() => setInfoMsg(null)}
+      />
 
       <Input
         label="Full Name"
@@ -139,15 +147,22 @@ export default function RegisterScreen() {
           <Text style={styles.buttonText}>Create Account</Text>
         )}
       </Pressable>
-    </View>
+
+      <Link href="/login" style={styles.link}>
+        Already have an account? Login
+      </Link>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: 24,
     backgroundColor: "#F8FAFC",
+  },
+  contentContainer: {
+    padding: 24,
+    paddingBottom: 40,
   },
   title: {
     fontSize: 30,
@@ -159,7 +174,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: "#64748B",
     marginTop: 8,
-    marginBottom: 24,
+    marginBottom: 20,
   },
   sectionTitle: {
     fontSize: 16,
@@ -204,5 +219,10 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 16,
     fontWeight: "600",
+  },
+  link: {
+    color: "#2563EB",
+    textAlign: "center",
+    marginTop: 20,
   },
 });

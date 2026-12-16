@@ -11,6 +11,13 @@ export interface CreateJobData {
   requirements: string;
 }
 
+export interface JobRecord extends CreateJobData {
+  id: string;
+  recruiter_id: string;
+  status: "open" | "closed";
+  created_at: string;
+}
+
 export const createJob = async (
   job: CreateJobData,
   recruiterId: string
@@ -51,6 +58,34 @@ export const fetchRecruiterJobs = async (recruiterId: string) => {
   if (error) throw error;
 
   return data;
+};
+
+export const fetchJobById = async (jobId: string): Promise<JobRecord> => {
+  const { data, error } = await supabase
+    .from("jobs")
+    .select("*")
+    .eq("id", jobId)
+    .single();
+
+  if (error) throw error;
+
+  return data as JobRecord;
+};
+
+export const updateJob = async (
+  jobId: string,
+  updates: Partial<CreateJobData>
+) => {
+  const { data, error } = await supabase
+    .from("jobs")
+    .update(updates)
+    .eq("id", jobId)
+    .select()
+    .single();
+
+  if (error) throw error;
+
+  return data as JobRecord;
 };
 
 export const updateJobStatus = async (

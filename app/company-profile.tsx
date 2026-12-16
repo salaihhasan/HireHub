@@ -1,20 +1,25 @@
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   ScrollView,
   Text,
   View,
 } from "react-native";
-import { router } from "expo-router";
-import { Input } from "../src/components/ui/Input";
+import Input from "../src/components/ui/Input";
+import FeedbackBanner from "../src/components/ui/FeedbackBanner";
 import {
   fetchMyProfile,
   updateCompanyProfile,
 } from "../src/services/profileService";
+import { useRequireAuth } from "../src/hooks/useRequireAuth";
+import { useAuth } from "../src/context/AuthContext";
+import { getErrorMessage } from "../src/utils/getErrorMessage";
 
 export default function CompanyProfileScreen() {
+  const { loading: authLoading, isAuthorized } = useRequireAuth(["recruiter"]);
+  const { refreshProfile } = useAuth();
+
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -22,29 +27,39 @@ export default function CompanyProfileScreen() {
   const [website, setWebsite] = useState("");
   const [description, setDescription] = useState("");
   const [location, setLocation] = useState("");
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!isAuthorized) return;
+
+    const loadProfile = async () => {
+      try {
+        setErrorMsg(null);
+        const profile = await fetchMyProfile();
+
+        setCompanyName(profile.company_name || "");
+        setWebsite(profile.company_website || "");
+        setDescription(profile.company_description || "");
+        setLocation(profile.company_location || "");
+      } catch (error) {
+        setErrorMsg(
+          getErrorMessage(error, "Unable to load company profile.")
+        );
+      } finally {
+        setLoading(false);
+      }
+    };
+
     loadProfile();
-  }, []);
-
-  const loadProfile = async () => {
-    try {
-      const profile = await fetchMyProfile();
-
-      setCompanyName(profile.company_name || "");
-      setWebsite(profile.company_website || "");
-      setDescription(profile.company_description || "");
-      setLocation(profile.company_location || "");
-    } catch (error: any) {
-      Alert.alert("Error", error.message || "Unable to load company profile.");
-    } finally {
-      setLoading(false);
-    }
-  };
+  }, [isAuthorized]);
 
   const handleSave = async () => {
+    setErrorMsg(null);
+    setSuccessMsg(null);
+
     if (!companyName.trim()) {
-      Alert.alert("Required", "Please enter your company name.");
+      setErrorMsg("Please enter your company name.");
       return;
     }
 
@@ -58,64 +73,75 @@ export default function CompanyProfileScreen() {
         company_location: location.trim(),
       });
 
-      Alert.alert("Success", "Company profile updated successfully.");
-    } catch (error: any) {
-      Alert.alert("Error", error.message || "Unable to update profile.");
+      await refreshProfile();
+      setSuccessMsg("Company profile updated successfully.");
+    } catch (error) {
+      setErrorMsg(
+        getErrorMessage(error, "Unable to update company profile.")
+      );
     } finally {
       setSaving(false);
     }
   };
 
-  if (loading) {
+  if (authLoading || loading) {
     return (
-      <View className="flex-1 items-center justify-center bg-white">
-        <ActivityIndicator size="large" />
-        <Text className="mt-3 text-gray-500">Loading company profile...</Text>
+      <View className="flex-1 items-center justify-center bg-slate-50">
+        <ActivityIndicator size="large" color="#2563EB" />
+        <Text className="mt-3 text-slate-500">Loading company profile...</Text>
       </View>
     );
   }
 
   return (
-    <ScrollView className="flex-1 bg-gray-50 px-5 pt-12">
-      <Pressable onPress={() => router.back()} className="mb-5">
-        <Text className="text-base font-semibold text-blue-600">
-          ← Back
-        </Text>
-      </Pressable>
-
-      <Text className="text-2xl font-bold text-gray-900">
+    <ScrollView
+      className="flex-1 bg-slate-50"
+      contentContainerStyle={{ padding: 20, paddingBottom: 40 }}
+      keyboardShouldPersistTaps="handled"
+    >
+      <Text className="text-2xl font-bold text-slate-900">
         Company Profile
       </Text>
-      <Text className="mb-6 mt-2 text-gray-500">
+      <Text className="mb-5 mt-2 text-slate-500">
         Add information about your company so candidates can learn more.
       </Text>
 
-      <View className="rounded-2xl bg-white p-4">
-        <Text className="mb-2 font-semibold text-gray-800">Company Name *</Text>
+      <FeedbackBanner
+        type="error"
+        message={errorMsg}
+        onDismiss={() => setErrorMsg(null)}
+      />
+      <FeedbackBanner
+        type="success"
+        message={successMsg}
+        onDismiss={() => setSuccessMsg(null)}
+      />
+
+      <View className="rounded-2xl bg-white p-4 border border-slate-200">
         <Input
+          label="Company Name *"
           value={companyName}
           onChangeText={setCompanyName}
           placeholder="e.g. Acme Technologies"
         />
 
-        <Text className="mb-2 mt-4 font-semibold text-gray-800">Website</Text>
         <Input
+          label="Website"
           value={website}
           onChangeText={setWebsite}
           placeholder="https://example.com"
+          keyboardType="url"
         />
 
-        <Text className="mb-2 mt-4 font-semibold text-gray-800">Location</Text>
         <Input
+          label="Location"
           value={location}
           onChangeText={setLocation}
           placeholder="e.g. Noida, India"
         />
 
-        <Text className="mb-2 mt-4 font-semibold text-gray-800">
-          Company Description
-        </Text>
         <Input
+          label="Company Description"
           value={description}
           onChangeText={setDescription}
           placeholder="Tell candidates about your company"
@@ -125,11 +151,15 @@ export default function CompanyProfileScreen() {
         <Pressable
           onPress={handleSave}
           disabled={saving}
-          className="mt-6 items-center rounded-xl bg-blue-600 py-4"
+          className={`mt-4 items-center rounded-xl bg-blue-600 py-4 ${
+            saving ? "opacity-60" : ""
+          }`}
         >
-          <Text className="font-bold text-white">
-            {saving ? "Saving..." : "Save Company Profile"}
-          </Text>
+          {saving ? (
+            <ActivityIndicator color="#FFFFFF" />
+          ) : (
+            <Text className="font-bold text-white">Save Company Profile</Text>
+          )}
         </Pressable>
       </View>
     </ScrollView>

@@ -1,53 +1,82 @@
-
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import {
   View,
   Text,
   FlatList,
   ActivityIndicator,
   Pressable,
-  Alert,
+  RefreshControl,
 } from "react-native";
+import { router, useFocusEffect } from "expo-router";
 
+import FeedbackBanner from "../src/components/ui/FeedbackBanner";
 import {
   fetchSavedJobs,
   removeSavedJob,
 } from "../src/services/savedJobService";
+import { useRequireAuth } from "../src/hooks/useRequireAuth";
+import { getErrorMessage } from "../src/utils/getErrorMessage";
+
+interface SavedJobItem {
+  id: string;
+  job_id: string;
+  jobs?: {
+    id: string;
+    title: string;
+    company: string;
+    location: string;
+    salary: string;
+    type: string;
+  } | null;
+}
 
 export default function SavedJobsScreen() {
-  const [jobs, setJobs] = useState<any[]>([]);
+  const { loading: authLoading, isAuthorized } = useRequireAuth(["job_seeker"]);
+  const [jobs, setJobs] = useState<SavedJobItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const loadJobs = async () => {
+  const loadJobs = useCallback(async (isRefresh = false) => {
     try {
+      setErrorMsg(null);
+      if (isRefresh) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
+
       const data = await fetchSavedJobs();
-      setJobs(data || []);
+      setJobs((data || []) as unknown as SavedJobItem[]);
     } catch (error) {
-      Alert.alert(
-        "Error",
-        error instanceof Error ? error.message : "Unable to load saved jobs."
-      );
+      setErrorMsg(getErrorMessage(error, "Unable to load saved jobs."));
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  };
-
-  useEffect(() => {
-    loadJobs();
   }, []);
 
+  useFocusEffect(
+    useCallback(() => {
+      if (isAuthorized) {
+        loadJobs();
+      }
+    }, [isAuthorized, loadJobs])
+  );
+
   const handleRemove = async (id: string) => {
+    setErrorMsg(null);
     try {
       await removeSavedJob(id);
       setJobs((previous) => previous.filter((item) => item.id !== id));
     } catch (error) {
-      Alert.alert("Error", "Unable to remove saved job.");
+      setErrorMsg(getErrorMessage(error, "Unable to remove saved job."));
     }
   };
 
-  if (loading) {
+  if (authLoading || loading) {
     return (
-      <View className="flex-1 items-center justify-center">
+      <View className="flex-1 items-center justify-center bg-slate-50">
         <ActivityIndicator size="large" color="#2563EB" />
       </View>
     );
@@ -55,39 +84,84 @@ export default function SavedJobsScreen() {
 
   return (
     <View className="flex-1 bg-slate-50 p-5">
-      <Text className="text-2xl font-bold text-slate-900 mb-5">
+      <Text className="text-2xl font-bold text-slate-900 mb-4">
         Saved Jobs
       </Text>
+
+      <FeedbackBanner
+        type="error"
+        message={errorMsg}
+        onDismiss={() => setErrorMsg(null)}
+      />
 
       <FlatList
         data={jobs}
         keyExtractor={(item) => item.id}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => loadJobs(true)}
+            tintColor="#2563EB"
+          />
+        }
         renderItem={({ item }) => (
           <View className="bg-white p-5 rounded-xl border border-slate-200 mb-4">
-            <Text className="text-lg font-bold text-slate-900">
-              {item.jobs?.title}
-            </Text>
-            <Text className="text-slate-500 mt-1">
-              {item.jobs?.company}
-            </Text>
-            <Text className="text-slate-500 mt-2">
-              {item.jobs?.location} · {item.jobs?.type}
-            </Text>
-
             <Pressable
-              onPress={() => handleRemove(item.id)}
-              className="mt-4 self-start bg-red-50 px-4 py-2 rounded-lg"
+              onPress={() => {
+                if (item.jobs?.id) {
+                  router.push({
+                    pathname: "/job-details",
+                    params: { id: item.jobs.id },
+                  });
+                }
+              }}
             >
-              <Text className="text-red-600 font-semibold">
-                Remove
+              <Text className="text-lg font-bold text-slate-900">
+                {item.jobs?.title || "Job"}
+              </Text>
+              <Text className="text-slate-500 mt-1">
+                {item.jobs?.company || "Company"}
+              </Text>
+              <Text className="text-slate-500 mt-2">
+                {item.jobs?.location} · {item.jobs?.type}
               </Text>
             </Pressable>
+
+            <View className="flex-row gap-3 mt-4">
+              {item.jobs?.id ? (
+                <Pressable
+                  onPress={() =>
+                    router.push({
+                      pathname: "/job-details",
+                      params: { id: item.jobs!.id },
+                    })
+                  }
+                  className="bg-blue-50 px-4 py-2 rounded-lg"
+                >
+                  <Text className="text-blue-600 font-semibold">
+                    View Details
+                  </Text>
+                </Pressable>
+              ) : null}
+
+              <Pressable
+                onPress={() => handleRemove(item.id)}
+                className="bg-red-50 px-4 py-2 rounded-lg"
+              >
+                <Text className="text-red-600 font-semibold">Remove</Text>
+              </Pressable>
+            </View>
           </View>
         )}
         ListEmptyComponent={
-          <Text className="text-center text-slate-500 mt-10">
-            You haven't saved any jobs yet.
-          </Text>
+          <View className="items-center py-12">
+            <Text className="text-lg font-bold text-slate-700">
+              No saved jobs
+            </Text>
+            <Text className="text-slate-500 mt-2 text-center">
+              You haven't saved any jobs yet.
+            </Text>
+          </View>
         }
       />
     </View>

@@ -1,62 +1,58 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
-  View,
   Text,
   Pressable,
   StyleSheet,
-  Alert,
   ActivityIndicator,
+  ScrollView,
 } from "react-native";
 import { Link, router } from "expo-router";
 
 import Input from "../src/components/ui/Input";
-import { loginUser, getUserProfile } from "../src/services/authService";
+import FeedbackBanner from "../src/components/ui/FeedbackBanner";
+import {
+  loginUser,
+  getUserProfile,
+  getDashboardRoute,
+} from "../src/services/authService";
+import { useAuth } from "../src/context/AuthContext";
+import { getErrorMessage } from "../src/utils/getErrorMessage";
 
 export default function LoginScreen() {
+  const { user, profile, loading: authLoading } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!authLoading && user && profile) {
+      router.replace(getDashboardRoute(profile.role));
+    }
+  }, [authLoading, user, profile]);
 
   const handleLogin = async () => {
+    setErrorMsg(null);
+
     if (!email.trim() || !password.trim()) {
-      Alert.alert("Error", "Please fill all fields.");
+      setErrorMsg("Please enter both email and password.");
       return;
     }
 
     try {
       setLoading(true);
 
-      console.log("1. Attempting Supabase login...");
+      const { user: loggedInUser } = await loginUser(email, password);
 
-      const { user } = await loginUser(email, password);
-
-      console.log("2. Login successful:", user?.id);
-
-      if (!user) {
+      if (!loggedInUser) {
         throw new Error("User not found after login.");
       }
 
-      console.log("3. Fetching user profile...");
-
-      const profile = await getUserProfile(user.id);
-
-      console.log("4. Profile fetched:", profile);
-
-      Alert.alert("Welcome back!", "Login successful.");
-
-      if (profile.role === "recruiter") {
-        router.replace("/recruiter-dashboard");
-      } else {
-        router.replace("/seeker-dashboard");
-      }
-    } catch (error: any) {
-      console.log("LOGIN ERROR:", error);
-      console.log("ERROR MESSAGE:", error?.message);
-      console.log("ERROR CODE:", error?.code);
-
-      Alert.alert(
-        "Login Failed",
-        error?.message || JSON.stringify(error) || "Unknown error",
+      const userProfile = await getUserProfile(loggedInUser.id);
+      router.replace(getDashboardRoute(userProfile.role));
+    } catch (error: unknown) {
+      setErrorMsg(
+        getErrorMessage(error, "Unable to login. Please check your credentials.")
       );
     } finally {
       setLoading(false);
@@ -64,10 +60,20 @@ export default function LoginScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.contentContainer}
+      keyboardShouldPersistTaps="handled"
+    >
       <Text style={styles.title}>Welcome back</Text>
 
       <Text style={styles.subtitle}>Login to continue to HireHub</Text>
+
+      <FeedbackBanner
+        type="error"
+        message={errorMsg}
+        onDismiss={() => setErrorMsg(null)}
+      />
 
       <Input
         label="Email Address"
@@ -100,15 +106,18 @@ export default function LoginScreen() {
       <Link href="/register" style={styles.link}>
         Don't have an account? Register
       </Link>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: 24,
     backgroundColor: "#F8FAFC",
+  },
+  contentContainer: {
+    padding: 24,
+    paddingBottom: 40,
   },
   title: {
     fontSize: 30,
@@ -120,7 +129,7 @@ const styles = StyleSheet.create({
     color: "#64748B",
     fontSize: 16,
     marginTop: 8,
-    marginBottom: 32,
+    marginBottom: 24,
   },
   button: {
     backgroundColor: "#2563EB",

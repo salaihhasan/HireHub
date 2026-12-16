@@ -10,7 +10,7 @@ import {
 } from "react-native";
 
 interface InputProps {
-  label: string;
+  label?: string;
   placeholder: string;
   value: string;
   onChangeText: (text: string) => void;
@@ -19,6 +19,8 @@ interface InputProps {
   keyboardType?: KeyboardTypeOptions;
   error?: string;
   disabled?: boolean;
+  multiline?: boolean;
+  numberOfLines?: number;
 }
 
 export default function Input({
@@ -30,6 +32,8 @@ export default function Input({
   keyboardType = "default",
   error,
   disabled = false,
+  multiline = false,
+  numberOfLines = 4,
 }: InputProps) {
   const [isPasswordVisible, setIsPasswordVisible] =
     useState(false);
@@ -37,14 +41,17 @@ export default function Input({
   const isPassword = secureTextEntry;
 
   return (
-    <View className="w-full gap-2">
-      <Text className="text-sm font-semibold text-slate-700">
-        {label}
-      </Text>
+    <View className="w-full gap-2 mb-3">
+      {label ? (
+        <Text className="text-sm font-semibold text-slate-700">
+          {label}
+        </Text>
+      ) : null}
 
       <View
         className={`
-          flex-row items-center rounded-xl border px-4
+          flex-row rounded-xl border px-4
+          ${multiline ? "items-start py-3" : "items-center"}
           ${error ? "border-red-500" : "border-slate-300"}
           ${disabled ? "bg-slate-100" : "bg-white"}
         `}
@@ -57,10 +64,15 @@ export default function Input({
           keyboardType={keyboardType}
           secureTextEntry={isPassword && !isPasswordVisible}
           editable={!disabled}
+          multiline={multiline}
+          numberOfLines={multiline ? numberOfLines : 1}
+          textAlignVertical={multiline ? "top" : "center"}
           autoCapitalize={
             keyboardType === "email-address" ? "none" : "sentences"
           }
-          className="flex-1 py-4 text-base text-slate-900"
+          className={`flex-1 text-base text-slate-900 ${
+            multiline ? "min-h-24 py-1" : "py-4"
+          }`}
         />
 
         {isPassword && (

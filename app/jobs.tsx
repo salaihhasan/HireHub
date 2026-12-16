@@ -1,6 +1,4 @@
-import { applyForJob } from "../src/services/applicationService";
-import { useEffect, useState } from "react";
-import { saveJob } from "../src/services/savedJobService";
+import { useCallback, useState } from "react";
 import {
   View,
   Text,
@@ -8,49 +6,82 @@ import {
   TextInput,
   Pressable,
   ActivityIndicator,
-  Alert,
   RefreshControl,
 } from "react-native";
+import { useFocusEffect } from "expo-router";
 
 import JobCard, { Job } from "../src/components/ui/JobCard";
+import FeedbackBanner from "../src/components/ui/FeedbackBanner";
 import { fetchJobs } from "../src/services/jobService";
+import {
+  applyForJob,
+  fetchMyAppliedJobIds,
+} from "../src/services/applicationService";
+import {
+  saveJob,
+  fetchSavedJobIds,
+  removeSavedJobByJobId,
+} from "../src/services/savedJobService";
+import { useAuth } from "../src/context/AuthContext";
+import { getErrorMessage } from "../src/utils/getErrorMessage";
 
 const JOB_TYPES = ["All", "Full-time", "Part-time", "Internship", "Remote"];
 
 export default function JobsScreen() {
+  const { user, profile } = useAuth();
   const [jobs, setJobs] = useState<Job[]>([]);
+  const [appliedIds, setAppliedIds] = useState<string[]>([]);
+  const [savedIds, setSavedIds] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedType, setSelectedType] = useState("All");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
-  const loadJobs = async (isRefresh = false) => {
-    try {
-      if (isRefresh) {
-        setRefreshing(true);
-      } else {
-        setLoading(true);
+  const canApply = !profile || profile.role === "job_seeker";
+
+  const loadJobs = useCallback(
+    async (isRefresh = false) => {
+      try {
+        if (isRefresh) {
+          setRefreshing(true);
+        } else {
+          setLoading(true);
+        }
+
+        setError("");
+
+        const data = await fetchJobs();
+        setJobs((data || []) as Job[]);
+
+        if (user && (!profile || profile.role === "job_seeker")) {
+          const [applied, saved] = await Promise.all([
+            fetchMyAppliedJobIds(),
+            fetchSavedJobIds(),
+          ]);
+          setAppliedIds(applied);
+          setSavedIds(saved);
+        } else {
+          setAppliedIds([]);
+          setSavedIds([]);
+        }
+      } catch (err) {
+        setError(getErrorMessage(err, "Unable to load jobs."));
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
       }
+    },
+    [user, profile]
+  );
 
-      setError("");
-
-      const data = await fetchJobs();
-      setJobs(data as Job[]);
-    } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Unable to load jobs.";
-
-      setError(message);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  };
-
-  useEffect(() => {
-    loadJobs();
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      loadJobs();
+    }, [loadJobs])
+  );
 
   const filteredJobs = jobs.filter((job) => {
     const query = searchQuery.toLowerCase().trim();
@@ -66,27 +97,31 @@ export default function JobsScreen() {
   });
 
   const handleApply = async (job: Job) => {
+    setActionError(null);
+    setActionSuccess(null);
     try {
       await applyForJob(job.id);
-
-      Alert.alert("Success", `Applied for ${job.title} successfully!`);
-    } catch (error) {
-      Alert.alert(
-        "Application Failed",
-        error instanceof Error ? error.message : "Something went wrong.",
-      );
+      setAppliedIds((prev) => (prev.includes(job.id) ? prev : [...prev, job.id]));
+      setActionSuccess(`Applied for "${job.title}" successfully.`);
+    } catch (err) {
+      setActionError(getErrorMessage(err, "Unable to apply for this job."));
     }
   };
 
-  const handleSave = async (job: Job) => {
+  const handleToggleSave = async (job: Job) => {
+    setActionError(null);
+    setActionSuccess(null);
     try {
-      await saveJob(job.id);
-      Alert.alert("Saved", `${job.title} added to saved jobs.`);
-    } catch (error) {
-      Alert.alert(
-        "Unable to Save",
-        error instanceof Error ? error.message : "Something went wrong.",
-      );
+      if (savedIds.includes(job.id)) {
+        await removeSavedJobByJobId(job.id);
+        setSavedIds((prev) => prev.filter((id) => id !== job.id));
+      } else {
+        await saveJob(job.id);
+        setSavedIds((prev) => [...prev, job.id]);
+        setActionSuccess(`"${job.title}" saved.`);
+      }
+    } catch (err) {
+      setActionError(getErrorMessage(err, "Unable to update saved jobs."));
     }
   };
 
@@ -94,9 +129,20 @@ export default function JobsScreen() {
     <View className="flex-1 bg-slate-50 px-5 pt-5">
       <Text className="text-2xl font-bold text-slate-900">Explore Jobs</Text>
 
-      <Text className="text-slate-500 mt-2 mb-5">
+      <Text className="text-slate-500 mt-2 mb-4">
         Find opportunities that match your career goals.
       </Text>
+
+      <FeedbackBanner
+        type="error"
+        message={actionError}
+        onDismiss={() => setActionError(null)}
+      />
+      <FeedbackBanner
+        type="success"
+        message={actionSuccess}
+        onDismiss={() => setActionSuccess(null)}
+      />
 
       <TextInput
         placeholder="Search jobs, companies, locations..."
@@ -138,7 +184,7 @@ export default function JobsScreen() {
           <Text className="text-slate-500 mt-3">Loading jobs...</Text>
         </View>
       ) : error ? (
-        <View className="flex-1 items-center justify-center">
+        <View className="flex-1 items-center justify-center px-4">
           <Text className="text-red-600 text-center mb-4">{error}</Text>
 
           <Pressable
@@ -153,7 +199,14 @@ export default function JobsScreen() {
           data={filteredJobs}
           keyExtractor={(item) => item.id}
           renderItem={({ item }) => (
-            <JobCard job={item} onApply={handleApply} onSave={handleSave} />
+            <JobCard
+              job={item}
+              onApply={handleApply}
+              onSave={handleToggleSave}
+              isApplied={appliedIds.includes(item.id)}
+              isSaved={savedIds.includes(item.id)}
+              canApply={canApply}
+            />
           )}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ paddingBottom: 30, flexGrow: 1 }}
